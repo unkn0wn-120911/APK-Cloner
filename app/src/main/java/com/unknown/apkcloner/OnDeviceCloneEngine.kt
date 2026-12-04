@@ -50,13 +50,13 @@ internal object OnDeviceCloneEngine {
             val source = tempFile("apk-cloner-source-")
             val unsigned = tempFile("apk-cloner-unsigned-")
             val signedFile = tempFile("apk-cloner-signed-").also { signed = it }
-            onProgress("Copying the source APK to private temporary storage…")
+            onProgress("Copying source APK to private temporary storage…")
             copySource(context, sourceUri, source)
 
-            onProgress("Validating the APK archive…")
+            onProgress("Validating APK archive…")
             validateArchive(source)
 
-            onProgress("Decoding manifest and resources…")
+            onProgress("Decoding APK manifest and resources…")
             val loadedModule = try {
                 ApkModule.loadApkFile(source)
             } catch (e: Exception) {
@@ -70,16 +70,18 @@ internal object OnDeviceCloneEngine {
                 "The archive does not contain a decodable Android manifest."
             }
 
-            onProgress("Updating the app name, package ID, and icon…")
+            onProgress("Updating manifest, package ID, and icon…")
             ApkCloneRewriter.rewrite(loadedModule, appName.trim(), packageId, iconPng)
 
-            onProgress("Rebuilding the APK…")
+            onProgress("Rebuilding APK…")
             loadedModule.writeApk(unsigned)
             loadedModule.close()
             module = null
 
-            onProgress("Signing and verifying the rebuilt APK…")
-            signAndVerify(unsigned, signedFile)
+            onProgress("Signing rebuilt APK…")
+            signAndVerify(unsigned, signedFile) { progress -> onProgress(progress) }
+            verifyAndroidPackage(context, signedFile, packageId)
+            onProgress("Signature verified.")
             temporaryFiles.remove(signedFile)
             return signedFile
         } catch (e: Exception) {
@@ -150,7 +152,7 @@ internal object OnDeviceCloneEngine {
         }
     }
 
-    private fun signAndVerify(unsigned: File, signed: File) {
+    private fun signAndVerify(unsigned: File, signed: File, onProgress: (String) -> Unit) {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         if (!keyStore.containsAlias(KEY_ALIAS)) {
             val generator = KeyPairGenerator.getInstance(
@@ -193,16 +195,24 @@ internal object OnDeviceCloneEngine {
             .setInputApk(unsigned)
             .setOutputApk(signed)
             .setMinSdkVersion(26)
-            .setV1SigningEnabled(false)
+            .setV1SigningEnabled(true)
             .setV2SigningEnabled(true)
-            .setV3SigningEnabled(false)
+            .setV3SigningEnabled(true)
             .build()
             .sign()
 
+        onProgress("Verifying APK signature…")
         val verification = ApkVerifier.Builder(signed).build().verify()
         check(verification.isVerified) {
             val errors = verification.errors.joinToString()
             "APK signature verification failed${if (errors.isBlank()) "." else ": $errors"}"
+        }
+    }
+
+    private fun verifyAndroidPackage(context: Context, apk: File, expectedPackageId: String) {
+        val packageInfo = context.packageManager.getPackageArchiveInfo(apk.absolutePath, 0)
+        require(packageInfo?.packageName == expectedPackageId) {
+            "The rebuilt APK signature is valid, but Android could not parse the APK with the expected package ID. It cannot be offered for installation."
         }
     }
 }

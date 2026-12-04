@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.ApkCloner.System" parent="android:style/Theme.Material.Light.NoActionBar">
+    <style name="Theme.ApkCloner.System" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:colorAccent">#4F6BED</item>
     </style>
     <style name="Theme.ApkCloner.Light" parent="android:style/Theme.Material.Light.NoActionBar">

@@ -61,4 +61,5 @@ jobs:
           ruby -e 'require "yaml"; ARGV.each { |path| YAML.parse_file(path); puts "#{path}: valid YAML" }' \
             .github/workflows/build-app.yml \
             .github/workflows/parallel-clone.yml \
-            .github/workflows/validate.yml
+            .github/workflows/validate.yml \
+            .github/workflows/release-app.yml

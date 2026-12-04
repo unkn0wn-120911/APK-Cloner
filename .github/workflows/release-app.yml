@@ -1,0 +1,131 @@
+name: Publish APK Cloner APK
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download tagged source snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/source.tar.gz"
+          gh api "repos/$REPOSITORY/tarball/$SOURCE_SHA" > "$archive"
+          tar -xzf "$archive" --strip-components=1 --no-same-owner -C "$GITHUB_WORKSPACE"
+          rm -f "$archive"
+
+      - name: Validate release version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v?([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::Release tag must use semantic version format vMAJOR.MINOR.PATCH."
+            exit 1
+          fi
+          major="${BASH_REMATCH[1]}"
+          minor="${BASH_REMATCH[2]}"
+          patch="${BASH_REMATCH[3]}"
+          version_code=$((major * 1000000 + minor * 1000 + patch))
+          if (( version_code < 1 || version_code > 2100000000 )); then
+            echo "::error::Release tag produces an invalid Android version code."
+            exit 1
+          fi
+          echo "APP_VERSION_NAME=$major.$minor.$patch" >> "$GITHUB_ENV"
+          echo "APP_VERSION_CODE=$version_code" >> "$GITHUB_ENV"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Configure persistent APK signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
+            echo "::error::Configure all four repository Actions secrets: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD."
+            exit 1
+          fi
+          umask 077
+          keystore="$RUNNER_TEMP/apk-cloner-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          test -s "$keystore" || {
+            echo "::error::KEYSTORE_BASE64 did not decode to a keystore."
+            exit 1
+          }
+          echo "APK_SIGNING_STORE_FILE=$keystore" >> "$GITHUB_ENV"
+
+      - name: Validate Gradle configuration and run unit tests
+        run: |
+          gradle --no-daemon help
+          gradle --no-daemon testDebugUnitTest \
+            -PappVersionCode="$APP_VERSION_CODE" \
+            -PappVersionName="$APP_VERSION_NAME"
+
+      - name: Build signed debug APK
+        env:
+          APK_SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          APK_SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          APK_SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          gradle --no-daemon assembleDebug \
+            -PuseReleaseSigning=true \
+            -PappVersionCode="$APP_VERSION_CODE" \
+            -PappVersionName="$APP_VERSION_NAME"
+
+      - name: Verify APK signature
+        run: |
+          set -euo pipefail
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          apksigner verify --verbose --print-certs "$apk"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          gh release create "$RELEASE_TAG" "$apk" \
+            --repo "$REPOSITORY" \
+            --title "APK Cloner $RELEASE_TAG" \
+            --notes "Signed APK Cloner debug build. Android will show its normal install/update confirmation. Only install APKs from sources you trust." \
+            --latest
+
+      - name: Write release summary
+        if: success()
+        run: |
+          echo "### APK Cloner release published" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Version: $APP_VERSION_NAME (code $APP_VERSION_CODE)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Asset: \`app-debug.apk\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Signature: verified with the persistent release key" >> "$GITHUB_STEP_SUMMARY"

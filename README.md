@@ -7,7 +7,10 @@ or are authorized to modify. Do not use this project to bypass licensing,
 access controls, anti-cheat, anti-tamper, or signature-verification protections.
 
 The Android app supports System, Light, and Dark appearance and includes a
-custom launcher icon.
+custom launcher icon. Its Material 3 interface uses a dark-first palette,
+Compose navigation, a `StateFlow`-backed ViewModel, and Android's Storage
+Access Framework for selecting and exporting APKs. History is session-only and
+is not persisted across process restarts.
 
 The repository includes a locally built debug APK at
 [`artifacts/apk-cloner-debug.apk`](./artifacts/apk-cloner-debug.apk). It is
@@ -17,7 +20,7 @@ debug-signed and intended for testing, not as a production release.
 
 ### Exact APK duplicate
 
-In the Android app, select an APK and tap **Exact Duplicate — Export APK**.
+In the Android app, select an APK and tap **Copy APK**.
 The app copies the selected APK bytes without decoding or modifying its
 contents. The copy keeps the original package name and signing certificate, so
 Android treats it as the same app; it cannot be installed alongside the
@@ -26,10 +29,19 @@ original or update an app signed with a different certificate.
 ### Parallel APK clone
 
 In the Android app, select a source APK, enter a different package ID and app
-name, optionally choose an image for the launcher icon, then tap **Rebuild and
-sign on this device**. The app writes a separate output in private temporary
+name, optionally choose an image for the launcher icon, then tap **Build
+parallel clone**. The app writes a separate output in private temporary
 storage, verifies its signature, and lets you export it. The selected source
 APK is not modified.
+
+The Android UI provides a Home dashboard, Exact Duplicate, Parallel Clone,
+Build Progress, Result, History, and Settings screens. Build progress reflects
+the actual on-device engine stages; this path does not upload the input or run
+the GitHub Actions workflow. There is no cancel action while a build is
+running. Save, share, and system-install actions are only available for an
+available output file. Android may require the user to allow APK Cloner to
+request package installs; APK Cloner opens the relevant system settings screen
+and never silently installs an APK.
 
 The app uses ARSCLib for Android resource/manifest editing and apksig for APK
 signing and verification. A signing key is generated in Android Keystore on
@@ -37,6 +49,13 @@ first use and reused on that device. The output has a different signing
 certificate from the source; clearing APK Cloner's app data removes the local
 key, so later builds then use a different certificate. This signature cannot
 update the original app.
+
+The app checks for updates through the Vercel route at
+`/api/update`, which reads the latest public GitHub Release. It downloads only
+an APK hosted in this repository's GitHub Releases and verifies its SHA-256,
+package ID, version code, and signing certificate against the installed app
+before offering Android's normal install confirmation. Update checks and APK
+downloads require internet access; the app does not upload selected APKs.
 
 On-device processing currently accepts standalone `.apk` files up to 150 MB
 and limits their expanded ZIP contents to 512 MB / 20,000 entries. Split APKs,
@@ -112,6 +131,39 @@ Runs on pull requests, pushes to `main`, or manual dispatch. It validates
 Gradle configuration, compiles Kotlin, runs unit tests, checks Python syntax,
 and parses the GitHub Actions YAML files. Unit tests cover the on-device
 manifest/package rewriting and icon resource creation.
+
+### Publish APK Cloner APK
+
+The **Publish APK Cloner APK** workflow runs when a `vMAJOR.MINOR.PATCH` tag is
+pushed. It builds a versioned debug APK, signs it with the persistent key,
+verifies the APK signature, and publishes `app-debug.apk` as the latest GitHub
+Release. For example:
+
+```sh
+git tag v1.1.0
+git push origin v1.1.0
+```
+
+Before tagging, configure all four Actions secrets documented under
+**Build Parallel Clone → Signing**. The workflow fails rather than publishing
+an APK signed with a temporary key. Reusing the same key is required for
+Android to install future updates over an existing installation. The debug
+APK previously published in `v1.0.0` has a different certificate, so it
+cannot be updated in place by this signing setup; uninstall it before
+installing the first APK signed with the configured persistent key.
+
+#### Deploy the update API on Vercel
+
+Import this GitHub repository into the user's Vercel account and deploy the
+repository root. Vercel serves `api/update.js` at `/api/update`; no GitHub
+credential is required because the endpoint reads public release metadata.
+The Android build currently uses `https://apk-cloner.vercel.app/api/update`.
+If Vercel assigns another domain, configure it at build time with
+`-PapkClonerUpdateApiUrl=https://YOUR-DOMAIN/api/update` or the
+`APK_CLONER_UPDATE_API_URL` environment variable. The endpoint reports only
+published non-draft GitHub releases containing the expected APK asset and a
+valid semantic version tag. GitHub must provide the APK asset's SHA-256 digest
+for the app to accept that update.
 
 ## Local validation
 
