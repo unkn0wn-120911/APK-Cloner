@@ -5,6 +5,10 @@ plugins {
 android {
     namespace = "com.unknown.apkcloner"
     compileSdk = 35
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
     defaultConfig {
         applicationId = "com.unknown.apkcloner"
         minSdk = 26
