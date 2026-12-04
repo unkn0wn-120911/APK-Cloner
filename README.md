@@ -161,8 +161,8 @@ verifies the APK signature, and publishes `app-debug.apk` as the latest GitHub
 Release. For example:
 
 ```sh
-git tag v1.1.0
-git push origin v1.1.0
+git tag v1.2.0
+git push origin v1.2.0
 ```
 
 Before tagging, configure all four Actions secrets documented under

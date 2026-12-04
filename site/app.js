@@ -99,7 +99,7 @@ async function setCurrentSiteBuild() {
   }
   releaseTitle.textContent = `Version ${build.versionName}`;
   releaseMeta.textContent = "Fresh debug build from the latest main branch";
-  downloadButton.href = SITE_APK;
+  downloadButton.href = `${SITE_APK}?v=${encodeURIComponent(build.versionCode)}`;
   downloadButton.setAttribute("download", "apk-cloner-debug.apk");
   downloadSize.textContent = formatBytes(build.sizeBytes);
   releaseDate.textContent = `Built ${formatDate(build.builtAt)}`;
