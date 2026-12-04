@@ -57,8 +57,9 @@ internal object ApkCloneRewriter {
         val root = requireNotNull(manifest.manifestElement) {
             "The APK manifest could not be decoded."
         }
-        root.removeAttributesWithName("sharedUserId")
-        root.removeAttributesWithName("sharedUserMaxSdkVersion")
+        listOf("sharedUserId", "sharedUserMaxSdkVersion").forEach { name ->
+            root.searchAttributeByName(name)?.let(root::removeAttribute)
+        }
     }
 
     private fun rewriteManifestReferences(
