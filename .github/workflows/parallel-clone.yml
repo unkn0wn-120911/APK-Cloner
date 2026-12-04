@@ -81,8 +81,8 @@ jobs:
           except (OSError, zipfile.BadZipFile):
               fail("The selected APK is corrupt or unreadable.")
 
-              if "\n" in str(source) or "\r" in str(source):
-                  fail("The resolved APK path contains unsupported newline characters.")
+          if "\n" in str(source) or "\r" in str(source):
+              fail("The resolved APK path contains unsupported newline characters.")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"source_apk={source}\n")
           print(f"Validated source APK: {source.relative_to(repo)}")
@@ -120,13 +120,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p work output
-          apktool d --force "$SOURCE_APK" --output work/decoded
+          apktool d -f "$SOURCE_APK" -o work/decoded
           python3 scripts/parallel_clone.py work/decoded "$APP_NAME" "$NEW_PACKAGE_ID"
 
       - name: Rebuild and align APK
         run: |
           set -euo pipefail
-          apktool b work/decoded --output output/parallel-clone-unsigned.apk
+          apktool b work/decoded -o output/parallel-clone-unsigned.apk
           zipalign -f -v 4 output/parallel-clone-unsigned.apk output/parallel-clone-aligned.apk
 
       - name: Sign and verify APK
