@@ -17,3 +17,9 @@ android {
         versionName = "1.0.0"
     }
 }
+
+dependencies {
+    implementation("io.github.reandroid:ARSCLib:1.3.5")
+    implementation("com.android.tools.build:apksig:8.7.3")
+    testImplementation("junit:junit:4.13.2")
+}

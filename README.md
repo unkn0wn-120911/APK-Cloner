@@ -1,10 +1,17 @@
 # APK Cloner
 
-APK Cloner provides an on-device exact APK copy and a best-effort GitHub Actions
-workflow for rebuilding an APK with a different app label and package ID. Only
-process APKs that you own or are authorized to modify. Do not use this project
-to bypass licensing, access controls, anti-cheat, anti-tamper, or signature
-verification protections.
+APK Cloner can copy an APK byte-for-byte or attempt an on-device rebuild with a
+new app label, package ID, optional launcher icon, and a new signature. It also
+provides a best-effort GitHub Actions workflow. Only process APKs that you own
+or are authorized to modify. Do not use this project to bypass licensing,
+access controls, anti-cheat, anti-tamper, or signature-verification protections.
+
+The Android app supports System, Light, and Dark appearance and includes a
+custom launcher icon.
+
+The repository includes a locally built debug APK at
+[`artifacts/apk-cloner-debug.apk`](./artifacts/apk-cloner-debug.apk). It is
+debug-signed and intended for testing, not as a production release.
 
 ## Operations
 
@@ -18,16 +25,39 @@ original or update an app signed with a different certificate.
 
 ### Parallel APK clone
 
-The **Build Parallel Clone** workflow decodes one standalone APK with Apktool,
-changes the manifest package and launcher label, replaces applicable textual
-package references in decoded files, rebuilds, aligns, signs, and verifies the
-result. It never writes over the source APK.
+In the Android app, select a source APK, enter a different package ID and app
+name, optionally choose an image for the launcher icon, then tap **Rebuild and
+sign on this device**. The app writes a separate output in private temporary
+storage, verifies its signature, and lets you export it. The selected source
+APK is not modified.
 
-This is best-effort, not universal: split APKs / `.apks` bundles and `.aab`
-files are unsupported. Provider authorities, permissions, SDK configuration,
-deep links, native code, obfuscation, hard-coded package IDs, server allowlists,
-or signature-dependent checks may require app-specific changes or prevent the
-app from working. Cloning does not preserve the source signing certificate.
+The app uses ARSCLib for Android resource/manifest editing and apksig for APK
+signing and verification. A signing key is generated in Android Keystore on
+first use and reused on that device. The output has a different signing
+certificate from the source; clearing APK Cloner's app data removes the local
+key, so later builds then use a different certificate. This signature cannot
+update the original app.
+
+On-device processing currently accepts standalone `.apk` files up to 150 MB
+and limits their expanded ZIP contents to 512 MB / 20,000 entries. Split APKs,
+`.apks` bundles, `.aab` files, malformed APKs, and some resource layouts are
+unsupported. A custom icon requires an Android resource table. The image is
+fitted into a square and written in common launcher-icon densities.
+
+Changing the application ID does not rewrite DEX bytecode or arbitrary embedded
+strings. Manifest-relative component class names are made fully qualified
+against the original package, and package-prefixed provider authorities and
+declared permission names are updated. Hard-coded IDs, SDK configuration, deep
+links, native code, obfuscation, server allowlists, and signature-dependent
+checks may still need app-specific changes or prevent the app from working.
+There is no guarantee that a given APK can be rebuilt or will work after
+rebuilding.
+
+The **Build Parallel Clone** workflow remains an alternative for one checked-in
+standalone APK. It decodes with Apktool, changes the manifest package and
+launcher label, replaces applicable textual package references in decoded
+files, rebuilds, aligns, signs, and verifies the result. It never writes over
+the source APK and does not currently support a replacement launcher icon.
 
 ## GitHub Actions workflows
 
@@ -38,6 +68,9 @@ pushes to `main` that change the app, Gradle configuration, or this workflow.
 It validates Gradle configuration, runs available unit tests, builds the debug
 APK with JDK 17 / Android SDK 35 / Gradle 8.9, and uploads
 `apk-cloner-debug`.
+
+The app's **Appearance** controls let you follow the system setting or choose
+Light or Dark mode. The APK Cloner launcher icon is included in the build.
 
 ### Build Parallel Clone
 
@@ -76,9 +109,9 @@ secrets are configured and does not print their values.
 ### Validate Project
 
 Runs on pull requests, pushes to `main`, or manual dispatch. It validates
-Gradle configuration, compiles Kotlin, runs the available unit-test task,
-checks Python syntax, and parses the GitHub Actions YAML files. This project
-currently has no dedicated unit-test source files.
+Gradle configuration, compiles Kotlin, runs unit tests, checks Python syntax,
+and parses the GitHub Actions YAML files. Unit tests cover the on-device
+manifest/package rewriting and icon resource creation.
 
 ## Local validation
 

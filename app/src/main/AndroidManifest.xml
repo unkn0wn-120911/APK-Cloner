@@ -1,8 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:label="APK Cloner"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:theme="@style/Theme.ApkCloner.System"
         android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
