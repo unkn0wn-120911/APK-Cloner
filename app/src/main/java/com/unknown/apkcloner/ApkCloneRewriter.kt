@@ -43,6 +43,7 @@ internal object ApkCloneRewriter {
             "Choose a package ID different from the source APK's package ID."
         }
 
+        removeSharedUserId(manifest)
         rewriteManifestReferences(manifest, oldPackageId, packageId)
         manifest.setApplicationLabel(appName)
         module.setPackageName(packageId)
@@ -50,6 +51,14 @@ internal object ApkCloneRewriter {
         if (iconPng != null) {
             addLauncherIcon(module, packageId, iconPng)
         }
+    }
+
+    private fun removeSharedUserId(manifest: AndroidManifestBlock) {
+        val root = requireNotNull(manifest.manifestElement) {
+            "The APK manifest could not be decoded."
+        }
+        root.removeAttributesWithName("sharedUserId")
+        root.removeAttributesWithName("sharedUserMaxSdkVersion")
     }
 
     private fun rewriteManifestReferences(

@@ -15,9 +15,10 @@ need the previous APK uninstalled before installation. It is not a persistent
 update channel; tagged release APKs require the persistent signing secrets
 described below.
 
-The `Deploy APK Cloner website` workflow publishes the `site/` directory when
-site files change on `main`. To enable it, open **Repository Settings →
-Pages** and select **GitHub Actions** as the build and deployment source.
+The `Deploy APK Cloner website` workflow publishes the `site/` directory and
+builds the downloadable APK when site files or Android app sources change on
+`main`. To enable it, open **Repository Settings → Pages** and select
+**GitHub Actions** as the build and deployment source.
 After the first successful deployment, GitHub Pages serves the website at the
 URL above. No Vercel project or API is required.
 

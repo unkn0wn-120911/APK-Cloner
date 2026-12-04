@@ -1,7 +1,10 @@
 package com.unknown.apkcloner
 
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
@@ -66,6 +69,7 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "Output APK is no longer available.", Toast.LENGTH_LONG).show()
             return
         }
+        if (file != null && !checkInstallCompatibility(file)) return
         if (!packageManager.canRequestPackageInstalls()) {
             pendingInstallUri = content
             Toast.makeText(this, "Allow APK Cloner to install unknown apps, then return here.", Toast.LENGTH_LONG).show()
@@ -78,6 +82,86 @@ class MainActivity : ComponentActivity() {
             return
         }
         launchInstaller(content)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun checkInstallCompatibility(apk: File): Boolean {
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
+        val candidate = packageManager.getPackageArchiveInfo(apk.absolutePath, flags)
+        if (candidate == null) {
+            Toast.makeText(this, "Android cannot read this APK. Rebuild it and try again.", Toast.LENGTH_LONG).show()
+            return false
+        }
+
+        val minSdk = candidate.applicationInfo?.minSdkVersion ?: 1
+        if (minSdk > Build.VERSION.SDK_INT) {
+            Toast.makeText(
+                this,
+                "This APK requires Android $minSdk or newer. This device is Android ${Build.VERSION.SDK_INT}.",
+                Toast.LENGTH_LONG
+            ).show()
+            return false
+        }
+
+        val installed = try {
+            packageManager.getPackageInfo(candidate.packageName, flags)
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        } ?: return true
+
+        val installedVersion = installed.appVersionCode()
+        val candidateVersion = candidate.appVersionCode()
+        if (!hasCompatibleSigner(candidate, installed)) {
+            Toast.makeText(
+                this,
+                "Another app with this package ID is signed differently. Uninstall it before installing this APK.",
+                Toast.LENGTH_LONG
+            ).show()
+            return false
+        }
+        if (candidateVersion < installedVersion) {
+            Toast.makeText(
+                this,
+                "A newer version of ${candidate.packageName} is already installed. Uninstall it before installing this older APK.",
+                Toast.LENGTH_LONG
+            ).show()
+            return false
+        }
+        return true
+    }
+
+    @Suppress("DEPRECATION")
+    private fun PackageInfo.appVersionCode(): Long =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) longVersionCode else versionCode.toLong()
+
+    @Suppress("DEPRECATION")
+    private fun hasCompatibleSigner(candidate: PackageInfo, installed: PackageInfo): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val candidateSigning = candidate.signingInfo ?: return false
+            val installedSigning = installed.signingInfo ?: return false
+            val candidateSigners = if (candidateSigning.hasMultipleSigners()) {
+                candidateSigning.apkContentsSigners
+            } else {
+                candidateSigning.signingCertificateHistory
+            }.orEmpty().map { it.toCharsString() }.toSet()
+            val installedSigners = if (installedSigning.hasMultipleSigners()) {
+                installedSigning.apkContentsSigners
+            } else {
+                installedSigning.signingCertificateHistory
+            }.orEmpty().map { it.toCharsString() }.toSet()
+            return if (candidateSigning.hasMultipleSigners() || installedSigning.hasMultipleSigners()) {
+                candidateSigners == installedSigners
+            } else {
+                candidateSigners.intersect(installedSigners).isNotEmpty()
+            }
+        }
+        val candidateSigners = candidate.signatures.orEmpty().map { it.toCharsString() }.toSet()
+        val installedSigners = installed.signatures.orEmpty().map { it.toCharsString() }.toSet()
+        return candidateSigners.isNotEmpty() && candidateSigners == installedSigners
     }
 
     private fun launchInstaller(uri: Uri) {

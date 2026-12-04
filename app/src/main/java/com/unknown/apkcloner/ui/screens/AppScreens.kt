@@ -270,7 +270,7 @@ fun ParallelCloneScreen(
         SectionTitle("Build configuration")
         InfoCard(
             "On-device rebuild and signing",
-            "The selected source is copied to private temporary storage, its manifest/resources are rewritten, and a new APK is rebuilt and signed with an APK Cloner key stored in Android Keystore. The source certificate is not preserved.",
+            "The selected source is copied to private temporary storage, its manifest/resources are rewritten, and a new APK is rebuilt and signed with an APK Cloner key stored in Android Keystore. Any shared-user ID is removed so the differently signed clone can install separately; its data will not be shared with the original. The source certificate is not preserved.",
             Icons.Default.Lock
         )
         InfoCard(

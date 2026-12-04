@@ -25,6 +25,9 @@ class ApkCloneRewriterTest {
         table.newPackage(0x7f, sourcePackage)
         manifest.setPackageName(sourcePackage)
         manifest.setApplicationLabel("Original")
+        requireNotNull(manifest.manifestElement)
+            .getOrCreateAndroidAttribute("sharedUserId", 0x0101000b)
+            .setValueAsString("android.uid.shared")
 
         val application = manifest.getOrCreateApplicationElement()
         val activity = application.createChildElement("activity")
@@ -49,6 +52,10 @@ class ApkCloneRewriterTest {
                 val rewrittenManifest = rewritten.androidManifest
                 assertEquals(destinationPackage, rewrittenManifest.packageName)
                 assertEquals("Cloned App", rewrittenManifest.applicationLabelString)
+                assertEquals(
+                    null,
+                    rewrittenManifest.manifestElement?.searchAttributeByName("sharedUserId")
+                )
                 assertEquals(destinationPackage, rewritten.tableBlock.getPackageBlockById(0x7f).name)
                 assertTrue(rewrittenManifest.iconResourceId != 0)
 
