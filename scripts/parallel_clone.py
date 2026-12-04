@@ -17,8 +17,8 @@ def main():
 
     if not root.is_dir():
         raise SystemExit("Decoded project directory not found")
-    if not app_name or len(app_name) > 80:
-        raise SystemExit("App name must be 1-80 characters")
+    if not app_name or len(app_name) > 80 or any(ord(char) < 32 for char in app_name):
+        raise SystemExit("App name must contain 1-80 printable characters")
     if not re.fullmatch(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+", new_package):
         raise SystemExit("Invalid package ID")
 
@@ -30,6 +30,8 @@ def main():
     old_package = mroot.attrib.get("package")
     if not old_package:
         raise SystemExit("Could not determine original package ID")
+    if old_package == new_package:
+        raise SystemExit("New package ID must differ from the original package ID")
     mroot.set("package", new_package)
 
     app = mroot.find("application")

@@ -1,55 +1,96 @@
 # APK Cloner
 
-An Android starter app with two workflows:
+APK Cloner provides an on-device exact APK copy and a best-effort GitHub Actions
+workflow for rebuilding an APK with a different app label and package ID. Only
+process APKs that you own or are authorized to modify. Do not use this project
+to bypass licensing, access controls, anti-cheat, anti-tamper, or signature
+verification protections.
 
-- **Exact Duplicate (on-device):** copies a selected APK byte-for-byte.
-- **Parallel Clone (GitHub Actions):** best-effort rebuild with a new package ID, app label and signing certificate.
+## Operations
 
-## Build the cloner app
+### Exact APK duplicate
 
-1. Upload this project to a GitHub repository.
-2. Open **Actions → Build APK Cloner App**.
-3. Run the workflow.
-4. Download the `apk-cloner-debug` artifact and install it on Android.
+In the Android app, select an APK and tap **Exact Duplicate — Export APK**.
+The app copies the selected APK bytes without decoding or modifying its
+contents. The copy keeps the original package name and signing certificate, so
+Android treats it as the same app; it cannot be installed alongside the
+original or update an app signed with a different certificate.
 
-## Exact duplicate
+### Parallel APK clone
 
-1. Open APK Cloner and select an APK.
-2. Tap **Exact Duplicate — Export APK**.
-3. Choose a destination.
+The **Build Parallel Clone** workflow decodes one standalone APK with Apktool,
+changes the manifest package and launcher label, replaces applicable textual
+package references in decoded files, rebuilds, aligns, signs, and verifies the
+result. It never writes over the source APK.
 
-The output is byte-identical to the source. It has the same package ID and signature, so Android treats it as the same app. It cannot be installed alongside the original.
+This is best-effort, not universal: split APKs / `.apks` bundles and `.aab`
+files are unsupported. Provider authorities, permissions, SDK configuration,
+deep links, native code, obfuscation, hard-coded package IDs, server allowlists,
+or signature-dependent checks may require app-specific changes or prevent the
+app from working. Cloning does not preserve the source signing certificate.
 
-## Parallel clone
+## GitHub Actions workflows
 
-1. Add the APK you own or are authorized to modify to the repository at `input/original.apk`.
-2. Commit and push it. **This uploads the APK to your GitHub repository.**
-3. Open **Actions → Build Parallel Clone → Run workflow**.
-4. Enter a new launcher name (e.g. `Claude 1`) and unique package ID (e.g. `com.example.claude1`).
-5. Download the `parallel-clone-apk` artifact.
+### Build APK Cloner App
 
-The workflow uses Apktool, rewrites the manifest package and decoded textual package references, updates the launcher label, rebuilds, aligns and signs the APK.
+Workflow: **Actions → Build APK Cloner App → Run workflow**. It also runs on
+pushes to `main` that change the app, Gradle configuration, or this workflow.
+It validates Gradle configuration, runs available unit tests, builds the debug
+APK with JDK 17 / Android SDK 35 / Gradle 8.9, and uploads
+`apk-cloner-debug`.
 
-### Important limitations
+### Build Parallel Clone
 
-- Split APKs / `.apks` bundles are not supported; provide one standalone `.apk`.
-- The package replacement is best-effort, not universal. Provider authorities, SDK configuration, deep links, permissions, native code, obfuscation, hard-coded package IDs, and server allowlists may need app-specific changes.
-- Apps that verify their original signature, use Play Integrity, certificate-bound API keys, or anti-tamper checks may fail after re-signing.
-- The workflow creates a temporary signing key and deletes it after the build. The output will not be update-compatible with a future build signed by a different key. Use a securely stored persistent keystore if you control the app and need repeat updates.
-- Never use this to bypass licensing, access controls, anti-cheat, or security protections. Only modify APKs you own or have permission to modify.
+1. Add your authorized, standalone APK to the repository. The default location
+   is `input/original.apk`; because `input/*.apk` is gitignored, force-add it
+   if using that location (for example, `git add -f input/original.apk`).
+2. Open **Actions → Build Parallel Clone → Run workflow**.
+3. Enter `app_name`, `new_package_id`, and `source_apk_path`. The APK path must
+   be repository-relative and point to a checked-in `.apk` file.
+4. Download the `parallel-clone-apk` artifact.
 
-## Structure
+The workflow rejects missing files, paths outside the checked-out repository,
+non-APK formats, and corrupt archives or archives without an Android manifest.
+It requires the APK to be present in the repository checkout; workflow inputs
+do not upload a file. Be aware that committing an APK makes it available to
+users with repository access.
 
-```text
-APK-Cloner/
-├── .github/workflows/build-app.yml
-├── .github/workflows/parallel-clone.yml
-├── app/src/main/AndroidManifest.xml
-├── app/src/main/java/com/unknown/apkcloner/MainActivity.kt
-├── app/build.gradle.kts
-├── scripts/parallel_clone.py
-├── input/.gitkeep
-├── build.gradle.kts
-├── gradle.properties
-└── settings.gradle.kts
+#### Signing
+
+With no signing secrets configured, the workflow creates a random temporary key
+for that run. Such output is test-only and cannot be update-signed by a later
+run using a different temporary key.
+
+For repeatable signing, configure all four repository or environment secrets:
+
+- `KEYSTORE_BASE64` — base64-encoded keystore file.
+- `KEYSTORE_PASSWORD` — keystore password.
+- `KEY_ALIAS` — signing key alias.
+- `KEY_PASSWORD` — signing key password.
+
+For example, produce a single-line base64 value locally with
+`base64 -w 0 release.jks` and add it as the `KEYSTORE_BASE64` secret. Do not
+commit keystores or passwords. The workflow fails if only some of these
+secrets are configured and does not print their values.
+
+### Validate Project
+
+Runs on pull requests, pushes to `main`, or manual dispatch. It validates
+Gradle configuration, compiles Kotlin, runs the available unit-test task,
+checks Python syntax, and parses the GitHub Actions YAML files. This project
+currently has no dedicated unit-test source files.
+
+## Local validation
+
+With JDK 17 and Android SDK platform 35 installed, run:
+
+```sh
+gradle --no-daemon help
+gradle --no-daemon compileDebugKotlin
+gradle --no-daemon testDebugUnitTest
+gradle --no-daemon assembleDebug
+python3 -m py_compile scripts/parallel_clone.py
 ```
+
+The generated debug APK is at
+`app/build/outputs/apk/debug/app-debug.apk`.
