@@ -458,6 +458,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    override fun onCleared() {
+        _state.value.verifiedUpdateApk?.delete()
+        super.onCleared()
+    }
+
     private fun normalizeIcon(uri: Uri): ByteArray {
         val resolver = getApplication<Application>().contentResolver
         val input = resolver.openInputStream(uri) ?: error("Could not open the selected image.")
@@ -473,10 +478,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 output.write(buffer, 0, count)
             }
 
-            override fun onCleared() {
-                _state.value.verifiedUpdateApk?.delete()
-                super.onCleared()
-            }
             output.toByteArray()
         }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

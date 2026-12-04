@@ -162,14 +162,14 @@ class UpdateRepository(private val context: Context) {
         require(parsed.scheme == "https" && parsed.host != null) {
             "Only HTTPS update URLs are allowed."
         }
-
-        private fun isTrustedReleaseUrl(uri: Uri): Boolean =
-            uri.scheme == "https" &&
-                uri.host == GITHUB_RELEASE_HOST &&
-                uri.path.orEmpty().startsWith(GITHUB_RELEASE_PATH)
         return URL(url).openConnection() as? HttpURLConnection
             ?: throw IOException("Could not open a secure network connection.")
     }
+
+    private fun isTrustedReleaseUrl(uri: Uri): Boolean =
+        uri.scheme == "https" &&
+            uri.host == GITHUB_RELEASE_HOST &&
+            uri.path.orEmpty().startsWith(GITHUB_RELEASE_PATH)
 
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256")

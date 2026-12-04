@@ -33,6 +33,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -327,7 +328,7 @@ fun BottomNavigationBar(current: String, onSelect: (String) -> Unit) {
     )
     androidx.compose.material3.NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
         items.forEach { (route, label, icon) ->
-            androidx.compose.material3.NavigationBarItem(
+            NavigationBarItem(
                 selected = current == route,
                 onClick = { onSelect(route) },
                 icon = { Icon(icon, contentDescription = label) },
