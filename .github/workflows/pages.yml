@@ -24,8 +24,17 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Check out site files
-        uses: actions/checkout@v4
+      - name: Download source snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/source.tar.gz"
+          gh api "repos/$REPOSITORY/tarball/$SOURCE_SHA" > "$archive"
+          tar -xzf "$archive" --strip-components=1 --no-same-owner -C "$GITHUB_WORKSPACE"
+          rm -f "$archive"
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
