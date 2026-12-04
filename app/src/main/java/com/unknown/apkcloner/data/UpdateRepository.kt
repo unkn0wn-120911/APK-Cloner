@@ -16,41 +16,75 @@ import org.json.JSONObject
 
 class UpdateRepository(private val context: Context) {
     fun checkForUpdate(): AppUpdate? {
-        val connection = openConnection(BuildConfig.UPDATE_API_URL)
+        val connection = openConnection(LATEST_RELEASE_URL)
         try {
             connection.connectTimeout = REQUEST_TIMEOUT_MS
             connection.readTimeout = REQUEST_TIMEOUT_MS
             connection.requestMethod = "GET"
-            connection.setRequestProperty("Accept", "application/json")
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+            connection.setRequestProperty("Accept", "application/vnd.github+json")
+            connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+            connection.setRequestProperty("User-Agent", "APK-Cloner-Android")
+            val responseCode = connection.responseCode
+            if (responseCode == HttpURLConnection.HTTP_NOT_FOUND) {
+                throw IllegalStateException("No stable APK Cloner release has been published yet.")
+            }
+            if (responseCode != HttpURLConnection.HTTP_OK) {
                 throw IOException("Update service returned HTTP ${connection.responseCode}.")
             }
 
-            val latest = connection.inputStream.bufferedReader().use { reader ->
-                JSONObject(reader.readText()).optJSONObject("latest")
-            } ?: return null
-
-            require(latest.getString("packageName") == BuildConfig.APPLICATION_ID) {
-                "The update service returned an APK for a different application."
+            val release = connection.inputStream.bufferedReader().use { reader ->
+                JSONObject(reader.readText())
             }
-            val versionCode = latest.getLong("versionCode")
-            if (versionCode <= BuildConfig.VERSION_CODE.toLong()) return null
+            if (release.optBoolean("draft") || release.optBoolean("prerelease")) return null
 
-            val downloadUri = Uri.parse(latest.getString("downloadUrl"))
+            val version = VERSION_PATTERN.matchEntire(release.getString("tag_name"))
+                ?: throw IllegalArgumentException("The latest release tag is not a valid semantic version.")
+            val (major, minor, patch) = version.destructured
+            val majorNumber = major.toLongOrNull()
+            val minorNumber = minor.toLongOrNull()
+            val patchNumber = patch.toLongOrNull()
+            require(
+                majorNumber != null && minorNumber != null && patchNumber != null &&
+                    majorNumber <= 2_100 && minorNumber <= 999 && patchNumber <= 999
+            ) {
+                "The latest release tag contains a version component outside the supported range."
+            }
+            val versionCode = majorNumber * 1_000_000L + minorNumber * 1_000L + patchNumber
+            require(versionCode in 1..MAX_ANDROID_VERSION_CODE) {
+                "The latest release tag produces an invalid Android version code."
+            }
+            val installed = context.packageManager.getPackageInfo(context.packageName, 0)
+            val installedVersionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                installed.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                installed.versionCode.toLong()
+            }
+            if (versionCode <= installedVersionCode) return null
+
+            val assets = release.optJSONArray("assets")
+                ?: throw IllegalArgumentException("The latest GitHub release has no assets.")
+            val apkAsset = (0 until assets.length())
+                .map { assets.getJSONObject(it) }
+                .firstOrNull { it.optString("name") == APK_ASSET_NAME }
+                ?: throw IllegalArgumentException("The latest GitHub release has no $APK_ASSET_NAME asset.")
+            val downloadUri = Uri.parse(apkAsset.getString("browser_download_url"))
             require(isTrustedReleaseUrl(downloadUri)) {
-                "The update service returned an untrusted download URL."
+                "GitHub returned an untrusted APK download URL."
             }
-            val checksum = latest.getString("sha256")
+            val digest = apkAsset.optString("digest")
+            val checksum = digest.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")
+                ?: throw IllegalArgumentException("The latest release has no GitHub SHA-256 asset digest.")
             require(SHA256_PATTERN.matches(checksum)) {
-                "The update release is missing a valid SHA-256 checksum."
+                "The latest release has an invalid SHA-256 asset digest."
             }
 
             return AppUpdate(
                 versionCode = versionCode,
-                versionName = latest.getString("versionName"),
+                versionName = "$major.$minor.$patch",
                 downloadUrl = downloadUri.toString(),
                 sha256 = checksum.lowercase(),
-                releaseNotes = latest.optString("releaseNotes")
+                releaseNotes = release.optString("body")
             )
         } finally {
             connection.disconnect()
@@ -162,8 +196,9 @@ class UpdateRepository(private val context: Context) {
         require(parsed.scheme == "https" && parsed.host != null) {
             "Only HTTPS update URLs are allowed."
         }
-        return URL(url).openConnection() as? HttpURLConnection
+        val connection = URL(url).openConnection() as? HttpURLConnection
             ?: throw IOException("Could not open a secure network connection.")
+        return connection
     }
 
     private fun isTrustedReleaseUrl(uri: Uri): Boolean =
@@ -177,11 +212,16 @@ class UpdateRepository(private val context: Context) {
             .joinToString("") { "%02x".format(it) }
 
     private companion object {
+        const val LATEST_RELEASE_URL =
+            "https://api.github.com/repos/unkn0wn-120911/APK-Cloner/releases/latest"
+        const val APK_ASSET_NAME = "app-debug.apk"
         const val REQUEST_TIMEOUT_MS = 10_000
         const val DOWNLOAD_TIMEOUT_MS = 60_000
         const val MAX_DOWNLOAD_BYTES = 200L * 1024 * 1024
+        const val MAX_ANDROID_VERSION_CODE = 2_100_000_000L
         const val GITHUB_RELEASE_HOST = "github.com"
         const val GITHUB_RELEASE_PATH = "/unkn0wn-120911/APK-Cloner/releases/download/"
+        val VERSION_PATTERN = Regex("^v?(\\d+)\\.(\\d+)\\.(\\d+)$")
         val SHA256_PATTERN = Regex("^[a-fA-F0-9]{64}$")
     }
 }

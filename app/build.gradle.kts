@@ -3,11 +3,6 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
-val updateApiUrl = providers.gradleProperty("apkClonerUpdateApiUrl")
-    .orElse(providers.environmentVariable("APK_CLONER_UPDATE_API_URL"))
-    .orElse("https://apk-cloner.vercel.app/api/update")
-    .get()
-val escapedUpdateApiUrl = updateApiUrl.replace("\\", "\\\\").replace("\"", "\\\"")
 val useReleaseSigning = providers.gradleProperty("useReleaseSigning").orNull == "true"
 
 android {
@@ -29,7 +24,6 @@ android {
         targetSdk = 35
         versionCode = providers.gradleProperty("appVersionCode").orElse("2").get().toInt()
         versionName = providers.gradleProperty("appVersionName").orElse("1.1.0").get()
-        buildConfigField("String", "UPDATE_API_URL", "\"$escapedUpdateApiUrl\"")
     }
     if (useReleaseSigning) {
         signingConfigs.create("distribution") {

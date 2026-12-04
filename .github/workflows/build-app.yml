@@ -16,8 +16,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      APK_CLONER_UPDATE_API_URL: ${{ vars.APK_CLONER_UPDATE_API_URL || 'https://apk-cloner.vercel.app/api/update' }}
     steps:
       - name: Download source snapshot
         env:

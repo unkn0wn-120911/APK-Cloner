@@ -50,9 +50,8 @@ certificate from the source; clearing APK Cloner's app data removes the local
 key, so later builds then use a different certificate. This signature cannot
 update the original app.
 
-The app checks for updates through the Vercel route at
-`/api/update`, which reads the latest public GitHub Release. It downloads only
-an APK hosted in this repository's GitHub Releases and verifies its SHA-256,
+The app checks the latest public GitHub Release directly. It downloads only an
+APK hosted in this repository's GitHub Releases and verifies its SHA-256,
 package ID, version code, and signing certificate against the installed app
 before offering Android's normal install confirmation. Update checks and APK
 downloads require internet access; the app does not upload selected APKs.
@@ -152,20 +151,9 @@ APK previously published in `v1.0.0` has a different certificate, so it
 cannot be updated in place by this signing setup; uninstall it before
 installing the first APK signed with the configured persistent key.
 
-#### Deploy the update API on Vercel
-
-Import this GitHub repository into the user's Vercel account and deploy the
-repository root. Vercel serves `api/update.js` at `/api/update`; no GitHub
-credential is required because the endpoint reads public release metadata.
-After deploying, set the repository Actions variable
-`APK_CLONER_UPDATE_API_URL` to the deployment's HTTPS URL ending in
-`/api/update` (for example, `https://YOUR-DOMAIN.vercel.app/api/update`).
-The workflows use this variable when building APKs. Local builds can set
-`-PapkClonerUpdateApiUrl=https://YOUR-DOMAIN/api/update` or the
-`APK_CLONER_UPDATE_API_URL` environment variable. The endpoint reports only
-published non-draft GitHub releases containing the expected APK asset and a
-valid semantic version tag. GitHub must provide the APK asset's SHA-256 digest
-for the app to accept that update.
+The update checker uses GitHub's public latest-release API and expects an
+`app-debug.apk` asset with GitHub's SHA-256 asset digest. It does not need a
+Vercel deployment or GitHub credentials.
 
 ## Local validation
 

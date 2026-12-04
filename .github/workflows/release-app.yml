@@ -11,8 +11,6 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    env:
-      APK_CLONER_UPDATE_API_URL: ${{ vars.APK_CLONER_UPDATE_API_URL || 'https://apk-cloner.vercel.app/api/update' }}
     steps:
       - name: Download tagged source snapshot
         env:
@@ -31,14 +29,25 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          if [[ ! "$RELEASE_TAG" =~ ^v?([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+          if [[ ! "$RELEASE_TAG" =~ ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "::error::Release tag must use semantic version format vMAJOR.MINOR.PATCH."
             exit 1
           fi
           major="${BASH_REMATCH[1]}"
           minor="${BASH_REMATCH[2]}"
           patch="${BASH_REMATCH[3]}"
-          version_code=$((major * 1000000 + minor * 1000 + patch))
+          if (( ${#major} > 4 || ${#minor} > 3 || ${#patch} > 3 )); then
+            echo "::error::Version components exceed the supported Android version-code range."
+            exit 1
+          fi
+          major_number=$((10#$major))
+          minor_number=$((10#$minor))
+          patch_number=$((10#$patch))
+          if (( minor_number > 999 || patch_number > 999 )); then
+            echo "::error::MINOR and PATCH version components must not exceed 999."
+            exit 1
+          fi
+          version_code=$((major_number * 1000000 + minor_number * 1000 + patch_number))
           if (( version_code < 1 || version_code > 2100000000 )); then
             echo "::error::Release tag produces an invalid Android version code."
             exit 1
