@@ -157,8 +157,10 @@ installing the first APK signed with the configured persistent key.
 Import this GitHub repository into the user's Vercel account and deploy the
 repository root. Vercel serves `api/update.js` at `/api/update`; no GitHub
 credential is required because the endpoint reads public release metadata.
-The Android build currently uses `https://apk-cloner.vercel.app/api/update`.
-If Vercel assigns another domain, configure it at build time with
+After deploying, set the repository Actions variable
+`APK_CLONER_UPDATE_API_URL` to the deployment's HTTPS URL ending in
+`/api/update` (for example, `https://YOUR-DOMAIN.vercel.app/api/update`).
+The workflows use this variable when building APKs. Local builds can set
 `-PapkClonerUpdateApiUrl=https://YOUR-DOMAIN/api/update` or the
 `APK_CLONER_UPDATE_API_URL` environment variable. The endpoint reports only
 published non-draft GitHub releases containing the expected APK asset and a
