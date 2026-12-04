@@ -62,4 +62,7 @@ jobs:
             .github/workflows/build-app.yml \
             .github/workflows/parallel-clone.yml \
             .github/workflows/validate.yml \
-            .github/workflows/release-app.yml
+            .github/workflows/release-app.yml \
+            .github/workflows/pages.yml
+      - name: Check website JavaScript
+        run: node --check site/app.js

@@ -1,5 +1,26 @@
 # APK Cloner
 
+## Project website
+
+The public project website is designed for GitHub Pages:
+<https://unkn0wn-120911.github.io/APK-Cloner/>. It includes a responsive
+product overview, installation instructions, compatibility and safety notes,
+developer contact information, and a download card that discovers the newest
+APK asset published in GitHub Releases. Release metadata is fetched from the
+public GitHub API; the APK itself downloads directly from GitHub.
+If there is no release at least as new as the current app version, the Pages
+deployment builds and hosts the current main-branch debug APK directly at the
+download button. This debug APK is signed with the runner's debug key and may
+need the previous APK uninstalled before installation. It is not a persistent
+update channel; tagged release APKs require the persistent signing secrets
+described below.
+
+The `Deploy APK Cloner website` workflow publishes the `site/` directory when
+site files change on `main`. To enable it, open **Repository Settings →
+Pages** and select **GitHub Actions** as the build and deployment source.
+After the first successful deployment, GitHub Pages serves the website at the
+URL above. No Vercel project or API is required.
+
 APK Cloner can copy an APK byte-for-byte or attempt an on-device rebuild with a
 new app label, package ID, optional launcher icon, and a new signature. It also
 provides a best-effort GitHub Actions workflow. Only process APKs that you own

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://unkn0wn-120911.github.io/APK-Cloner/sitemap.xml
