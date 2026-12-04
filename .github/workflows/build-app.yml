@@ -37,11 +37,22 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Validate Gradle configuration and build debug APK
+      - name: Validate Gradle configuration
+        run: gradle --no-daemon help
+
+      - name: Run unit tests
+        run: gradle --no-daemon testDebugUnitTest
+
+      - name: Build debug APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Write build summary
+        if: success()
         run: |
-          set -euo pipefail
-          gradle --no-daemon help
-          gradle --no-daemon testDebugUnitTest assembleDebug
+          echo "### APK Cloner app build" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Gradle configuration: passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Unit tests: passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Debug APK: \`app/build/outputs/apk/debug/app-debug.apk\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

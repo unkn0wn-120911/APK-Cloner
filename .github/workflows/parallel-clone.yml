@@ -81,6 +81,8 @@ jobs:
           except (OSError, zipfile.BadZipFile):
               fail("The selected APK is corrupt or unreadable.")
 
+              if "\n" in str(source) or "\r" in str(source):
+                  fail("The resolved APK path contains unsupported newline characters.")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"source_apk={source}\n")
           print(f"Validated source APK: {source.relative_to(repo)}")
@@ -107,7 +109,7 @@ jobs:
           set -euo pipefail
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
           echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
-          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -h >/dev/null
+          test -x "$ANDROID_HOME/build-tools/35.0.0/zipalign"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" version
 
       - name: Decode and update APK
